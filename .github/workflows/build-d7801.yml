@@ -120,6 +120,8 @@ jobs:
         run: |
           set -euo pipefail
           cd "${SOURCE_DIR}/trunk"
+          # clear_tree 要求根目录 .config 已存在
+          cp -f "configs/templates/${DEVICE}.config" .config
           sudo ./clear_tree
           sudo ./build_firmware_modify "${DEVICE}" 0 2>&1 | tee build.log
           trx=$(ls images/*.trx 2>/dev/null || true)

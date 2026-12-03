@@ -83,6 +83,8 @@ cp -f .config "../configs/boards/${DEVICE}/kernel-3.4.x.config"
 # --- 编译 ---
 echo "====== 开始编译 ${DEVICE} ======"
 cd "${WORK_DIR}/trunk"
+# clear_tree 要求根目录 .config 已存在
+cp -f "configs/templates/${DEVICE}.config" .config
 ./clear_tree
 if ! fakeroot ./build_firmware_modify "${DEVICE}" 0 2>&1 | tee build.log; then
     echo "====== 编译失败，build.log 末尾 100 行 ======"
