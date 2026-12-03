@@ -3,9 +3,10 @@
 #define BOARD_PID		"BL-D7801"
 #define BOARD_NAME		"BL-D7801"
 #define BOARD_DESC		"B-LINK BL-D7801 Wireless Router"
+#define BOARD_VENDOR_NAME	"B-LINK"
 #define BOARD_VENDOR_URL	"http://www.b-link.net.cn/"
 #define BOARD_MODEL_URL		"http://www.b-link.net.cn/"
-#define BOARD_BOTTOM_TIME	20
+#define BOARD_BOOT_TIME		20
 #define BOARD_FLASH_TIME	120
 
 /* ============================================================
@@ -16,12 +17,9 @@
  *   - bin/gpioinit 二进制: 包含 GPIO 13 和 GPIO 15 引用
  *   - 内核字符串: "PLL power down for MT7620N" → 确认芯片 MT7620N
  *   - /etc/config/system: wanlan="WLLLL" → 1 WAN + 4 LAN
- *
- * GPIO 13 为系统/电源 LED（开机时 gpioinit 闪烁），已确认。
- * GPIO 15 在 gpioinit 二进制中出现，可能为 WiFi LED 或其他功能。
- * WAN/LAN LED GPIO 需刷入 Padavan 后实测确认。
  * ============================================================ */
 
+#undef  BOARD_GPIO_LED_ALL
 #define BOARD_GPIO_BTN_RESET	1	/* MT7620N 参考设计，需实测确认 */
 #define BOARD_GPIO_BTN_WPS	2	/* MT7620N 参考设计，需实测确认 */
 
@@ -33,18 +31,17 @@
 
 /* D7801 无 USB 口，禁用 USB LED */
 #undef  BOARD_GPIO_LED_USB
-#undef  BOARD_GPIO_PWJ_USBS
+#undef  BOARD_GPIO_PWR_USB
 
 /* ============================================================
  * 硬件规格（从官方固件确认）
- * ============================================================ */
-
-/* 单频 2.4GHz，不支持 5GHz
+ *
+ * 单频 2.4GHz，不支持 5GHz
  * WiFi 为 MT7620N 内置（非外置芯片），固件使用 mt7620 驱动
  * 内核配置: CONFIG_WLAN=y, CONFIG_RALINK_MT7620=y
  *           CONFIG_RT_SECOND_IF_MT7610E is not set
  *           CONFIG_RT_SECOND_IF_MT7603E is not set
- */
+ * ============================================================ */
 #define BOARD_HAS_5G_11AC	0
 
 /* 2.4GHz 2T2R（300Mbps） */
@@ -56,6 +53,11 @@
 /* 百兆网口（无千兆 PHY）
  * 官方固件 wanlan="WLLLL" → 1 WAN + 4 LAN
  * VLAN: eth0.1 (LAN) / eth0.2 (WAN)，标准 ramips 布局
+ *
+ * 参考 hiboyhiboy/rt-n56u 板型头文件，补齐编译必需的 LED/EPHY 宏
  */
+#define BOARD_NUM_ETH_LEDS	1
+#define BOARD_HAS_EPHY_L1000	0
+#define BOARD_HAS_EPHY_W1000	0
 #define BOARD_NUM_ETH_ESH	0
 #define BOARD_HAS_EPHY_1000	0
