@@ -49,6 +49,15 @@ jobs:
           ls -la /opt/rt-n56u/trunk/configs/boards/BL-D7801/
           ls -la /opt/rt-n56u/trunk/configs/templates/BL-D7801.config
 
+      - name: Pre-fill kernel config
+        run: |
+          cd /opt/rt-n56u/trunk/linux-3.4.x
+          cp -f ../configs/boards/BL-D7801/kernel-3.4.x.config .config
+          make olddefconfig 2>&1 | tail -5
+          # Save the complete config back so build_firmware_modify uses it
+          cp -f .config ../configs/boards/BL-D7801/kernel-3.4.x.config
+          echo "=== Config line count: $(wc -l < .config) ==="
+
       - name: Build firmware
         run: |
           cd /opt/rt-n56u/trunk
