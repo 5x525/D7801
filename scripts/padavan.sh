@@ -66,6 +66,10 @@ ls -la "${WORK_DIR}/trunk/configs/boards/${DEVICE}/" | tee -a "${APP_LOG}"
 ls -la "${WORK_DIR}/trunk/configs/templates/${DEVICE}.config" | tee -a "${APP_LOG}"
 
 # --- 开始编译 ---
+echo "====== 预配置内核 (olddefconfig) ======" | tee -a "${APP_LOG}"
+cd "${WORK_DIR}/trunk/linux-3.4.x"
+cp -f "${BASES_DIR}/${DEVICE}/kernel-3.4.x.config" .config 2>/dev/null
+make olddefconfig 2>&1 | tee -a "${APP_LOG}" || true
 echo "====== 开始编译 ${DEVICE} ======" | tee -a "${APP_LOG}"
 cd "${WORK_DIR}/trunk"
 fakeroot ./build_firmware_modify "${DEVICE}" 0 2>&1 | tee -a "${APP_LOG}"
