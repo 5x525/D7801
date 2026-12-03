@@ -68,7 +68,8 @@ ls -la "${WORK_DIR}/trunk/configs/templates/${DEVICE}.config" | tee -a "${APP_LO
 # --- 开始编译 ---
 echo "====== 开始编译 ${DEVICE} ======" | tee -a "${APP_LOG}"
 cd "${WORK_DIR}/trunk"
-yes "" | fakeroot ./build_firmware_modify "${DEVICE}" 0 2>&1 | tee -a "${APP_LOG}"
+chmod +x ./build_firmware ./build_firmware_modify ./clear_tree ./clear_tree_simple 2>/dev/null
+fakeroot ./build_firmware "${DEVICE}" 2>&1 | tee -a "${APP_LOG}"
 BUILD_RC=${PIPESTATUS[0]}
 
 # --- 检查编译结果 ---
