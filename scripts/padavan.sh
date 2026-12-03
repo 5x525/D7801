@@ -18,12 +18,18 @@ START_TIME=$(date '+%Y-%m-%d-%H:%M:%S')
 
 # --- 安装编译依赖 ---
 echo "====== 安装编译依赖 ======" | tee -a "${APP_LOG}"
-apt-get update -y && apt-get install -y \
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y \
     build-essential git curl wget cmake gawk flex bison \
     libssl-dev libncurses5-dev libmpc-dev libmpfr-dev \
     libgmp-dev autoconf automake libtool-bin gettext \
-    autopoint python3-docutils gperf unzip p7zip-full \
-    fakeroot locales pkg-config
+    python3-docutils gperf unzip p7zip-full \
+    fakeroot locales pkg-config autoconf-archive
+# autopoint may be in autoconf package or separate package
+apt-get install -y autopoint 2>/dev/null || true
+which autopoint >/dev/null 2>&1 || apt-get install -y autoconf 2>/dev/null || true
+echo "autopoint path: $(which autopoint 2>/dev/null || echo 'NOT FOUND')" | tee -a "${APP_LOG}"
 
 # --- 准备工作目录 ---
 if [ -d "${WORK_DIR}/.git" ]; then
