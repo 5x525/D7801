@@ -66,8 +66,16 @@ ls -la "${WORK_DIR}/trunk/configs/boards/${DEVICE}/" | tee -a "${APP_LOG}"
 ls -la "${WORK_DIR}/trunk/configs/templates/${DEVICE}.config" | tee -a "${APP_LOG}"
 
 # --- 开始编译 ---
-echo "====== 开始编译 ${DEVICE} ======" | tee -a "${APP_LOG}"
+echo "====== 预填充内核配置 ======" | tee -a "${APP_LOG}"
 cd "${WORK_DIR}/trunk"
+# 先复制板型配置，让 build_firmware 设置 .config
+# 然后运行 olddefconfig 自动填充缺失的内核选项
+cp -f "${BASES_DIR}/${DEVICE}/kernel-3.4.x.config" linux-3.4.x/.config 2>/dev/null
+cd linux-3.4.x
+make olddefconfig 2>&1 | tail -5 | tee -a "${APP_LOG}" || true
+cd "${WORK_DIR}/trunk"
+
+echo "====== 开始编译 ${DEVICE} ======" | tee -a "${APP_LOG}"
 chmod +x ./build_firmware ./build_firmware_modify ./clear_tree ./clear_tree_simple 2>/dev/null
 fakeroot ./build_firmware "${DEVICE}" 2>&1 | tee -a "${APP_LOG}"
 BUILD_RC=${PIPESTATUS[0]}
