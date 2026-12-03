@@ -38,14 +38,19 @@ if [ -d "${WORK_DIR}/.git" ]; then
     git pull origin "${CLONE_BRANCH}"
 else
     echo "====== 克隆 Padavan 源码 ======" | tee -a "${APP_LOG}"
-    sudo git clone --depth=1 -b "${CLONE_BRANCH}" "${CLONE_URL}" "${WORK_DIR}"
+    git clone --depth=1 -b "${CLONE_BRANCH}" "${CLONE_URL}" "${WORK_DIR}"
 fi
 
 # --- 下载工具链 ---
 echo "====== 下载工具链 ======" | tee -a "${APP_LOG}"
 cd "${WORK_DIR}/toolchain-mipsel"
 chmod +x dl_toolchain.sh 2>/dev/null
-sh dl_toolchain.sh
+sudo sh dl_toolchain.sh 2>&1 | tee -a "${APP_LOG}"
+TOOLCHAIN_RC=${PIPESTATUS[0]}
+if [ ${TOOLCHAIN_RC} -ne 0 ]; then
+    echo "====== 工具链下载失败，尝试跳过（可能已缓存） ======" | tee -a "${APP_LOG}"
+    ls -la mipsel-linux-uclibc/ 2>/dev/null | head -5 | tee -a "${APP_LOG}"
+fi
 
 # --- 复制板型配置到源码目录 ---
 echo "====== 复制板型配置: ${DEVICE} ======" | tee -a "${APP_LOG}"
