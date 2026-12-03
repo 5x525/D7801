@@ -1,0 +1,7 @@
+# 内核配置会被 build_firmware_modify 作为 shell 脚本 source，必须使用 LF
+*.config text eol=lf
+*.sh     text eol=lf
+*.yml    text eol=lf
+*.yaml   text eol=lf
+*.h      text eol=lf
+*.mk     text eol=lf
