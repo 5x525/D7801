@@ -69,6 +69,8 @@ for f in board.h board.mk kernel-3.4.x.config libc.config; do
 done
 sed 's/\r$//' "${BASES_DIR}/${DEVICE}/${DEVICE}.config" > \
     "${WORK_DIR}/trunk/configs/templates/${DEVICE}.config"
+echo "CONFIG_TOOLCHAIN_DIR=${WORK_DIR}/toolchain-mipsel" >> \
+    "${WORK_DIR}/trunk/configs/templates/${DEVICE}.config"
 ls -l "${BOARD_DIR}"
 
 # --- 补全内核配置（Linux 3.4.x 没有 olddefconfig） ---

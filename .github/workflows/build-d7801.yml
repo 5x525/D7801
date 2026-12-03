@@ -99,6 +99,9 @@ jobs:
           done
           sed 's/\r$//' "bases/${DEVICE}/${DEVICE}.config" > \
             "${SOURCE_DIR}/trunk/configs/templates/${DEVICE}.config"
+          # 让模板中的工具链路径指向本次实际源码目录
+          echo "CONFIG_TOOLCHAIN_DIR=${SOURCE_DIR}/toolchain-mipsel" >> \
+            "${SOURCE_DIR}/trunk/configs/templates/${DEVICE}.config"
           echo "=== board files ==="
           ls -l "${BOARD}"
 

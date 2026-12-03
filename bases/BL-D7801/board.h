@@ -27,7 +27,8 @@
 #define BOARD_GPIO_LED_ROUTER	13	/* 已确认：gpioinit 开机闪烁此引脚 */
 #define BOARD_GPIO_LED_WIFI	15	/* gpioinit 二进制中出现，可能 WiFi LED */
 #define BOARD_GPIO_LED_WAN	12	/* 待实测确认（RT-N14U 参考值） */
-#define BOARD_GPIO_LED_LAN	13	/* 待实测确认，可能与 ROUTER 共用 */
+/* LAN 与 ROUTER 共用 GPIO 13；同时定义会让 rc.c 出现 duplicate case */
+#undef  BOARD_GPIO_LED_LAN
 
 /* D7801 无 USB 口，禁用 USB LED */
 #undef  BOARD_GPIO_LED_USB
