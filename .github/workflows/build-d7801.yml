@@ -1,0 +1,31 @@
+name: Padavan CI BL-D7801
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ master ]
+
+jobs:
+  build:
+    name: BL-D7801 (MT7620N)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          cd ./scripts/
+          sudo chmod +x ./*.sh
+          OUT_DIR="${ROOT_DIR}/out/$(date '+%Y-%m-%d')"
+          ./padavan.sh BL-D7801 -s -o $OUT_DIR
+
+      - name: Upload Firmware
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: BL-D7801-Padavan-firmware
+          path: out/**/*.trx
+          retention-days: 30
