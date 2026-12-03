@@ -26,12 +26,10 @@ sudo apt-get install -y \
     libgmp-dev autoconf automake libtool-bin gettext \
     python3-docutils gperf unzip p7zip-full \
     fakeroot locales pkg-config autoconf-archive
-# autopoint may be in autoconf package or separate package
 sudo apt-get install -y autopoint 2>/dev/null || true
-which autopoint >/dev/null 2>&1 || sudo apt-get install -y autoconf 2>/dev/null || true
-echo "autopoint path: $(which autopoint 2>/dev/null || echo 'NOT FOUND')" | tee -a "${APP_LOG}"
+echo "autopoint: $(which autopoint 2>/dev/null || echo 'NOT FOUND')" | tee -a "${APP_LOG}"
 
-# --- 准备工作目录 ---
+# --- 克隆 Padavan 源码 ---
 if [ -d "${WORK_DIR}/.git" ]; then
     echo "====== 更新源码 ======" | tee -a "${APP_LOG}"
     cd "${WORK_DIR}"
@@ -45,12 +43,7 @@ fi
 echo "====== 下载工具链 ======" | tee -a "${APP_LOG}"
 cd "${WORK_DIR}/toolchain-mipsel"
 chmod +x dl_toolchain.sh 2>/dev/null
-sudo sh dl_toolchain.sh 2>&1 | tee -a "${APP_LOG}"
-TOOLCHAIN_RC=${PIPESTATUS[0]}
-if [ ${TOOLCHAIN_RC} -ne 0 ]; then
-    echo "====== 工具链下载失败，尝试跳过（可能已缓存） ======" | tee -a "${APP_LOG}"
-    ls -la mipsel-linux-uclibc/ 2>/dev/null | head -5 | tee -a "${APP_LOG}"
-fi
+sudo sh dl_toolchain.sh 2>&1 | tail -5 | tee -a "${APP_LOG}"
 
 # --- 复制板型配置到源码目录 ---
 echo "====== 复制板型配置: ${DEVICE} ======" | tee -a "${APP_LOG}"
@@ -65,19 +58,23 @@ echo "====== 确认配置文件 ======" | tee -a "${APP_LOG}"
 ls -la "${WORK_DIR}/trunk/configs/boards/${DEVICE}/" | tee -a "${APP_LOG}"
 ls -la "${WORK_DIR}/trunk/configs/templates/${DEVICE}.config" | tee -a "${APP_LOG}"
 
-# --- 开始编译 ---
-echo "====== 预填充内核配置 ======" | tee -a "${APP_LOG}"
-cd "${WORK_DIR}/trunk"
-# 先复制板型配置，让 build_firmware 设置 .config
-# 然后运行 olddefconfig 自动填充缺失的内核选项
-cp -f "${BASES_DIR}/${DEVICE}/kernel-3.4.x.config" linux-3.4.x/.config 2>/dev/null
-cd linux-3.4.x
-make olddefconfig 2>&1 | tail -5 | tee -a "${APP_LOG}" || true
+# --- 直接用 make 编译（参考 TurBoTse/Padavan-Build）---
+echo "====== 开始编译 ${DEVICE} ======" | tee -a "${APP_LOG}"
 cd "${WORK_DIR}/trunk"
 
-echo "====== 开始编译 ${DEVICE} ======" | tee -a "${APP_LOG}"
-chmod +x ./build_firmware ./build_firmware_modify ./clear_tree ./clear_tree_simple 2>/dev/null
-fakeroot ./build_firmware "${DEVICE}" 2>&1 | tee -a "${APP_LOG}"
+# 复制模板配置到 .config
+cp -f "configs/templates/${DEVICE}.config" .config
+
+# 预填充内核配置（自动回答所有缺失选项）
+echo "====== 预填充内核配置 ======" | tee -a "${APP_LOG}"
+cd linux-3.4.x
+cp -f "../configs/boards/${DEVICE}/kernel-3.4.x.config" .config
+make olddefconfig 2>&1 | tail -3 | tee -a "${APP_LOG}" || true
+cd ..
+
+# 执行 make 编译
+echo "====== make ${DEVICE} ======" | tee -a "${APP_LOG}"
+fakeroot make "${DEVICE}" TOOLCHAIN=mipsel-linux-uclibc 2>&1 | tee -a "${APP_LOG}"
 BUILD_RC=${PIPESTATUS[0]}
 
 # --- 检查编译结果 ---
@@ -90,7 +87,7 @@ if [ ${BUILD_RC} -eq 0 ] && ls images/*.trx >/dev/null 2>&1; then
 else
     echo "====== 编译失败 ======" | tee -a "${APP_LOG}"
     echo "====== build.log 最后 100 行 ======" | tee -a "${APP_LOG}"
-    tail -100 "${WORK_DIR}/trunk/build.log" 2>/dev/null | tee -a "${APP_LOG}" || echo "no build.log found" | tee -a "${APP_LOG}"
+    tail -100 build.log 2>/dev/null | tee -a "${APP_LOG}" || echo "no build.log found" | tee -a "${APP_LOG}"
     exit 1
 fi
 
