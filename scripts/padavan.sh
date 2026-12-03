@@ -5,7 +5,7 @@ set -e
 DEVICE="BL-D7801"
 CLONE_URL="https://github.com/hanwckf/rt-n56u.git"
 CLONE_BRANCH="master"
-WORK_DIR="/opt/rt-n56u"
+WORK_DIR="${HOME}/rt-n56u"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
 BASES_DIR="${ROOT_DIR}/bases"
@@ -19,16 +19,16 @@ START_TIME=$(date '+%Y-%m-%d-%H:%M:%S')
 # --- 安装编译依赖 ---
 echo "====== 安装编译依赖 ======" | tee -a "${APP_LOG}"
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -y
-apt-get install -y \
+sudo apt-get update -y
+sudo apt-get install -y \
     build-essential git curl wget cmake gawk flex bison \
     libssl-dev libncurses5-dev libmpc-dev libmpfr-dev \
     libgmp-dev autoconf automake libtool-bin gettext \
     python3-docutils gperf unzip p7zip-full \
     fakeroot locales pkg-config autoconf-archive
 # autopoint may be in autoconf package or separate package
-apt-get install -y autopoint 2>/dev/null || true
-which autopoint >/dev/null 2>&1 || apt-get install -y autoconf 2>/dev/null || true
+sudo apt-get install -y autopoint 2>/dev/null || true
+which autopoint >/dev/null 2>&1 || sudo apt-get install -y autoconf 2>/dev/null || true
 echo "autopoint path: $(which autopoint 2>/dev/null || echo 'NOT FOUND')" | tee -a "${APP_LOG}"
 
 # --- 准备工作目录 ---
@@ -38,7 +38,7 @@ if [ -d "${WORK_DIR}/.git" ]; then
     git pull origin "${CLONE_BRANCH}"
 else
     echo "====== 克隆 Padavan 源码 ======" | tee -a "${APP_LOG}"
-    git clone --depth=1 -b "${CLONE_BRANCH}" "${CLONE_URL}" "${WORK_DIR}"
+    sudo git clone --depth=1 -b "${CLONE_BRANCH}" "${CLONE_URL}" "${WORK_DIR}"
 fi
 
 # --- 下载工具链 ---
