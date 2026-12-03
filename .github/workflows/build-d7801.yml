@@ -1,31 +1,65 @@
-name: Padavan CI BL-D7801
+name: Build BL-D7801 Padavan
 
 on:
   workflow_dispatch:
   push:
-    branches: [ master ]
+    branches: [ main ]
 
 jobs:
   build:
     name: BL-D7801 (MT7620N)
     runs-on: ubuntu-22.04
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Build
-        env:
-          DEBIAN_FRONTEND: noninteractive
+      - name: Install dependencies
         run: |
-          cd ./scripts/
-          sudo chmod +x ./*.sh
-          OUT_DIR="${ROOT_DIR}/out/$(date '+%Y-%m-%d')"
-          ./padavan.sh BL-D7801 -s -o $OUT_DIR
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential git curl wget cmake gawk flex bison \
+            libssl-dev libncurses5-dev libmpc-dev libmpfr-dev \
+            libgmp-dev autoconf automake libtool-bin gettext \
+            python3-docutils gperf unzip p7zip-full \
+            fakeroot locales pkg-config autoconf-archive \
+            autopoint
 
-      - name: Upload Firmware
+      - name: Clone Padavan source
+        run: |
+          if [ -d /opt/rt-n56u/.git ]; then
+            cd /opt/rt-n56u
+            git pull origin master
+          else
+            git clone --depth=1 -b master https://github.com/hanwckf/rt-n56u.git /opt/rt-n56u
+          fi
+
+      - name: Download toolchain
+        run: |
+          cd /opt/rt-n56u/toolchain-mipsel
+          chmod +x dl_toolchain.sh
+          sudo sh dl_toolchain.sh
+
+      - name: Copy board config
+        run: |
+          mkdir -p /opt/rt-n56u/trunk/configs/boards/BL-D7801
+          cp -f bases/BL-D7801/board.h /opt/rt-n56u/trunk/configs/boards/BL-D7801/
+          cp -f bases/BL-D7801/board.mk /opt/rt-n56u/trunk/configs/boards/BL-D7801/
+          cp -f bases/BL-D7801/kernel-3.4.x.config /opt/rt-n56u/trunk/configs/boards/BL-D7801/
+          cp -f bases/BL-D7801/libc.config /opt/rt-n56u/trunk/configs/boards/BL-D7801/
+          cp -f bases/BL-D7801/BL-D7801.config /opt/rt-n56u/trunk/configs/templates/BL-D7801.config
+          ls -la /opt/rt-n56u/trunk/configs/boards/BL-D7801/
+          ls -la /opt/rt-n56u/trunk/configs/templates/BL-D7801.config
+
+      - name: Build firmware
+        run: |
+          cd /opt/rt-n56u/trunk
+          cp -f configs/templates/BL-D7801.config .config
+          sudo ./clear_tree
+          sudo ./build_firmware_modify BL-D7801 0
+
+      - name: Upload firmware
         uses: actions/upload-artifact@v4
         if: success()
         with:
           name: BL-D7801-Padavan-firmware
-          path: out/**/*.trx
+          path: /opt/rt-n56u/trunk/images/*.trx
           retention-days: 30
