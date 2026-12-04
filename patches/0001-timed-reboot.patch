@@ -12,10 +12,10 @@ index 8931411..cc8d790 100644
  			{"mtd_rwfs_mount", "", NULL, FALSE},
  #endif
 diff --git a/trunk/user/rc/watchdog.c b/trunk/user/rc/watchdog.c
-index 45104e9..f7608a0 100644
+index 45104e9..1060eb1 100644
 --- a/trunk/user/rc/watchdog.c
 +++ b/trunk/user/rc/watchdog.c
-@@ -1037,6 +1037,45 @@ watchdog_on_sigusr2(void)
+@@ -1037,6 +1037,49 @@ watchdog_on_sigusr2(void)
  		wd_alarmtimer(0, WD_URGENT_PERIOD);
  }
  
@@ -33,6 +33,10 @@ index 45104e9..f7608a0 100644
 +	int hh, mm;
 +
 +	if (!nvram_match("reboot_en", "1"))
++		return;
++
++	/* 刚启动的 5 分钟内不触发：避免重启后又落回同一分钟造成反复重启 */
++	if (uptime() < 300)
 +		return;
 +
 +	sched = nvram_safe_get("reboot_time");
@@ -61,7 +65,7 @@ index 45104e9..f7608a0 100644
  static void
  watchdog_on_timer(void)
  {
-@@ -1074,6 +1113,9 @@ watchdog_on_timer(void)
+@@ -1074,6 +1117,9 @@ watchdog_on_timer(void)
  	/* check for time-dependent services */
  	svc_timecheck();
  
