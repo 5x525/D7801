@@ -1,4 +1,4 @@
-/* B-LINK BL-D7801 (MT7620N, 64MB RAM, 8MB SPI Flash, 2.4GHz 2T2R 300Mbps) */
+/* B-LINK D7801 (MT7620N, 64MB RAM, 8MB SPI Flash, 2.4GHz 2T2R 300Mbps) */
 /*
  * 闪存布局（Ralink/MTK 参考分区表 + Breed 引导）：
  *   0x000000 - 0x030000  Bootloader (192K)  <- breed r899 约 80K，可放在此区间
@@ -9,9 +9,9 @@
  * 内核用 CONFIG_RT2880_FLASH_AUTO 按实际芯片容量重算分区表。
  */
 
-#define BOARD_PID		"BL-D7801"
-#define BOARD_NAME		"BL-D7801"
-#define BOARD_DESC		"B-LINK BL-D7801 Wireless Router"
+#define BOARD_PID		"D7801"
+#define BOARD_NAME		"D7801"
+#define BOARD_DESC		"B-LINK D7801 Wireless Router"
 #define BOARD_VENDOR_NAME	"B-LINK"
 #define BOARD_VENDOR_URL	"http://www.b-link.net.cn/"
 #define BOARD_MODEL_URL		"http://www.b-link.net.cn/"
@@ -29,8 +29,15 @@
  * ============================================================ */
 
 #undef  BOARD_GPIO_LED_ALL
-#define BOARD_GPIO_BTN_RESET	1	/* MT7620N 参考设计，需实测确认 */
-#define BOARD_GPIO_BTN_WPS	2	/* MT7620N 参考设计，需实测确认 */
+
+/* 复位键：本机 breed 内 0x1214 处的引脚常量 = 0x01（与官方 breed-mt7620-reset1
+ * 同一编码位：reset1=0x01 / reset2=0x02 / reset11=0x0B / reset12=0x0C / reset13=0x0D），
+ * 因此 breed 识别的复位键就是 GPIO 1，固件必须按同一引脚处理，长按才能一致生效。 */
+#define BOARD_GPIO_BTN_RESET	1
+
+/* WPS 键：本机无 WPS 使用需求，不定义 BOARD_GPIO_BTN_WPS。watchdog.c 中 WPS
+ * 分支均由 #if defined(BOARD_GPIO_BTN_WPS) 保护，不定义即整段裁剪，GPIO 2 也
+ * 不再被按键扫描占用（与上游无 WPS 机型的写法一致）。 */
 
 /* LED 配置 */
 #define BOARD_GPIO_LED_ROUTER	13	/* 已确认：gpioinit 开机闪烁此引脚 */

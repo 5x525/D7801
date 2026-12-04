@@ -1,4 +1,4 @@
-name: Build BL-D7801 Padavan
+name: Build D7801 Padavan
 
 on:
   workflow_dispatch:
@@ -15,18 +15,18 @@ on:
       - 'docs/**'
 
 concurrency:
-  group: build-bl-d7801-${{ github.ref }}
+  group: build-d7801-${{ github.ref }}
   cancel-in-progress: true
 
 env:
-  DEVICE: BL-D7801
+  DEVICE: D7801
   PADAVAN_REPO: https://github.com/hanwckf/rt-n56u.git
   SOURCE_DIR: /opt/rt-n56u
   TOOLCHAIN_DIR: /opt/rt-n56u/toolchain-mipsel/toolchain-3.4.x
 
 jobs:
   build:
-    name: BL-D7801 (MT7620N)
+    name: D7801 (MT7620N)
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     steps:
@@ -161,7 +161,7 @@ jobs:
       - name: Upload firmware
         uses: actions/upload-artifact@v4
         with:
-          name: BL-D7801-Padavan-firmware
+          name: D7801-Padavan-firmware
           path: out/*
           retention-days: 30
 
@@ -169,7 +169,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: BL-D7801-build-logs
+          name: D7801-build-logs
           path: |
             ${{ env.SOURCE_DIR }}/trunk/build.log
             ${{ env.SOURCE_DIR }}/trunk/linux-3.4.x/kernel-config.log

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# 本地构建 BL-D7801 Padavan 固件（与 GitHub Actions 流程保持一致）
+# 本地构建 D7801 Padavan 固件（与 GitHub Actions 流程保持一致）
 set -euo pipefail
 
-DEVICE="BL-D7801"
+DEVICE="D7801"
 PADAVAN_REPO="${PADAVAN_REPO:-https://github.com/hanwckf/rt-n56u.git}"
 PADAVAN_REF="${PADAVAN_REF:-master}"
 WORK_DIR="${PADAVAN_DIR:-${HOME}/rt-n56u}"
