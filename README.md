@@ -36,7 +36,9 @@ breed 约 80KB，落在 Bootloader 区内；固件必须从 0x50000 写入。内
 
 **功能裁剪**：去掉 tcpdump、nano、xupnpd、ipset、napt66、EAP-PEAP，以及内核 USB / 媒体 / 视频 / 声音 / EXT4 / XFS / CIFS / NFS / UFSD；保留 IPv6、中文界面、OpenSSH+SFTP、curl、512K storage。
 
-**定时重启**（`patches/0001-timed-reboot.patch`）：系统管理 → 系统设置 新增「定时重启」区块，勾选启用并填每天的重启时间（HH:MM，24 小时制），保存即生效。实现方式与 hiboy 的 crontab 方案不同：由 `rc` 的 watchdog 每 10 秒检查一次 nvram（`reboot_en` / `reboot_time`），当天命中即调用 `/sbin/reboot` 走正常关机流程，因此不依赖 crond 是否开启，改时间也不需要重启服务。同一天只触发一次，断电重启后重新按当天时间判断。
+**定时重启**（`patches/0001-timed-reboot.patch`）：系统管理 → 系统设置 新增「定时重启」区块，选启用并填每天的重启时间（HH:MM，24 小时制），保存即生效。
+
+实现是标准计划任务，不走轮询：保存时这两个变量带 `EVM_RESTART_CROND` 标志，httpd 通知 rc 重启 crond，rc 先调用 `/sbin/timed_reboot.sh`——它删掉旧行、按配置在 `/etc/storage/cron/crontabs/admin` 里写入 `m h * * * /sbin/reboot #d7801_timed_reboot`，再重启 crond 重载；开机时 `init_crontab()` 也会同步一次。关掉开关会删除该行。crontab 需 crond 在跑，脚本仅在 `crond_enable` 从未配置时补成 1，不会覆盖用户已设的 0。
 
 ## 构建
 

@@ -1,80 +1,103 @@
 diff --git a/trunk/user/httpd/variables.c b/trunk/user/httpd/variables.c
-index 8931411..cc8d790 100644
+index 8931411..2d2f1ed 100644
 --- a/trunk/user/httpd/variables.c
 +++ b/trunk/user/httpd/variables.c
 @@ -123,6 +123,8 @@
  			{"nvram_manual", "", NULL, FALSE},
  			{"rstats_stored", "", NULL, FALSE},
  			{"stime_stored", "", NULL, FALSE},
-+			{"reboot_en", "", NULL, FALSE},
-+			{"reboot_time", "5", NULL, FALSE},
++			{"reboot_en", "", NULL, EVM_RESTART_CROND},
++			{"reboot_time", "5", NULL, EVM_RESTART_CROND},
  #if defined (USE_NAND_FLASH)
  			{"mtd_rwfs_mount", "", NULL, FALSE},
  #endif
-diff --git a/trunk/user/rc/watchdog.c b/trunk/user/rc/watchdog.c
-index 45104e9..1060eb1 100644
---- a/trunk/user/rc/watchdog.c
-+++ b/trunk/user/rc/watchdog.c
-@@ -1037,6 +1037,49 @@ watchdog_on_sigusr2(void)
- 		wd_alarmtimer(0, WD_URGENT_PERIOD);
- }
- 
-+/*
-+ * 定时重启：每天在 nvram reboot_time 指定的 HH:MM 重启一次。
-+ * 由 watchdog 的 10 秒定时器驱动，不依赖 crond 是否启用。
-+ */
-+static void
-+timed_reboot_check(void)
-+{
-+	static int last_day = -1;
-+	time_t now;
-+	struct tm lt;
-+	char *sched;
-+	int hh, mm;
-+
-+	if (!nvram_match("reboot_en", "1"))
-+		return;
-+
-+	/* 刚启动的 5 分钟内不触发：避免重启后又落回同一分钟造成反复重启 */
-+	if (uptime() < 300)
-+		return;
-+
-+	sched = nvram_safe_get("reboot_time");
-+	if (strlen(sched) < 4)
-+		return;
-+	if (sscanf(sched, "%d:%d", &hh, &mm) != 2)
-+		return;
-+	if (hh < 0 || hh > 23 || mm < 0 || mm > 59)
-+		return;
-+
-+	now = time(NULL);
-+	localtime_r(&now, &lt);
-+
-+	if (lt.tm_yday == last_day)
-+		return;
-+	if (lt.tm_hour != hh || lt.tm_min != mm)
-+		return;
-+
-+	last_day = lt.tm_yday;
-+
-+	logmessage("watchdog", "Timed reboot at %02d:%02d", hh, mm);
-+	sync();
-+	system("/sbin/reboot");
-+}
-+
- static void
- watchdog_on_timer(void)
+diff --git a/trunk/user/rc/rc.c b/trunk/user/rc/rc.c
+index f7dea75..d6185ad 100644
+--- a/trunk/user/rc/rc.c
++++ b/trunk/user/rc/rc.c
+@@ -830,6 +830,7 @@ int
+ init_crontab(void)
  {
-@@ -1074,6 +1117,9 @@ watchdog_on_timer(void)
- 	/* check for time-dependent services */
- 	svc_timecheck();
- 
-+	/* timed reboot */
-+	timed_reboot_check();
+ 	int ret = 0; //no change
++	ret |= system("/sbin/timed_reboot.sh");
+ #if defined (APP_SCUT)
+ 	ret |= system("/sbin/check_crontab.sh a/1 a a a a scutclient_watchcat.sh");
+ #endif
+@@ -1341,6 +1342,7 @@ handle_notifications(void)
+ 		}
+ 		else if (strcmp(entry->d_name, RCN_RESTART_CROND) == 0)
+ 		{
++			system("/sbin/timed_reboot.sh");
+ 			restart_crond();
+ 		}
+ 		else if (strcmp(entry->d_name, RCN_REAPPLY_VPNSVR) == 0)
+diff --git a/trunk/user/scripts/Makefile b/trunk/user/scripts/Makefile
+index 11b7a9c..b986ee9 100644
+--- a/trunk/user/scripts/Makefile
++++ b/trunk/user/scripts/Makefile
+@@ -27,3 +27,4 @@ endif
+ 	mkdir -p $(INSTALLDIR)/usr/share/terminfo
+ 	tar -xzf ./terminfo.tar.gz -C $(INSTALLDIR)/usr/share
+ 	$(ROMFSINST) /sbin/check_crontab.sh
++	$(ROMFSINST) /sbin/timed_reboot.sh
+diff --git a/trunk/user/scripts/timed_reboot.sh b/trunk/user/scripts/timed_reboot.sh
+new file mode 100755
+index 0000000..3250b68
+--- /dev/null
++++ b/trunk/user/scripts/timed_reboot.sh
+@@ -0,0 +1,52 @@
++#!/bin/sh
++# 维护“定时重启”计划任务：按 nvram reboot_en / reboot_time 增删 crontab 行
++# Padavan 的 crond 读取 /etc/storage/cron/crontabs/<user>
++# 返回 0 = 无变化，1 = 有变化（rc 会据此写回 storage 并重启 crond）
 +
- 	/* http server check */
- 	httpd_process_check();
- 
++CRON_DIR="/etc/storage/cron/crontabs"
++CRON_FILE="${CRON_DIR}/admin"
++TAG="#d7801_timed_reboot"
++CHANGED=0
++
++PATH=/usr/sbin:/usr/bin:/sbin:/bin
++export PATH
++
++mkdir -p "${CRON_DIR}"
++if [ ! -f "${CRON_FILE}" ]; then
++	: > "${CRON_FILE}"
++	CHANGED=1
++fi
++
++# 先清掉旧行，保证重复执行不会叠加
++if grep -q "${TAG}" "${CRON_FILE}" 2>/dev/null; then
++	sed -i "/${TAG}/d" "${CRON_FILE}"
++	CHANGED=1
++fi
++
++if [ "$(nvram get reboot_en)" = "1" ]; then
++	t="$(nvram get reboot_time)"
++	case "${t}" in
++		[0-2][0-9]:[0-5][0-9]) ;;
++		*)
++			echo "timed_reboot: invalid reboot_time \"${t}\""
++			exit ${CHANGED}
++			;;
++	esac
++
++	h="${t%%:*}"
++	m="${t##*:}"
++	h="${h#0}"
++	m="${m#0}"
++	[ -z "${h}" ] && h=0
++	[ -z "${m}" ] && m=0
++
++	echo "${m} ${h} * * * /sbin/reboot >/dev/null 2>&1 ${TAG}" >> "${CRON_FILE}"
++	CHANGED=1
++
++	# 计划任务依赖 crond；仅在用户从未配置过该开关时补默认值，不覆盖已设的 0
++	if [ -z "$(nvram get crond_enable)" ]; then
++		nvram set crond_enable=1
++	fi
++fi
++
++exit ${CHANGED}
 diff --git a/trunk/user/www/n56u_ribbon_fixed/Advanced_System_Content.asp b/trunk/user/www/n56u_ribbon_fixed/Advanced_System_Content.asp
 index ad0e951..ff90f9b 100644
 --- a/trunk/user/www/n56u_ribbon_fixed/Advanced_System_Content.asp
