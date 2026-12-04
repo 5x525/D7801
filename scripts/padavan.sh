@@ -73,6 +73,18 @@ echo "CONFIG_TOOLCHAIN_DIR=${WORK_DIR}/toolchain-mipsel" >> \
     "${WORK_DIR}/trunk/configs/templates/${DEVICE}.config"
 ls -l "${BOARD_DIR}"
 
+# --- 应用功能补丁（定时重启） ---
+echo "====== 应用定时重启补丁 ======"
+git -C "${WORK_DIR}" apply -v --whitespace=nowarn "${ROOT_DIR}"/patches/*.patch
+for f in "${WORK_DIR}"/trunk/user/www/dict/*.dict; do
+    if [ "$(basename "$f")" = "CN.dict" ]; then
+        cat "${ROOT_DIR}/patches/dict-cn.txt" >> "$f"
+    else
+        cat "${ROOT_DIR}/patches/dict-en.txt" >> "$f"
+    fi
+done
+cat "${ROOT_DIR}/patches/dict-en.txt" >> "${WORK_DIR}/trunk/user/www/dict/EN.footer"
+
 # --- 补全内核配置（Linux 3.4.x 没有 olddefconfig） ---
 echo "====== 补全内核配置 ======"
 cd "${WORK_DIR}/trunk/linux-3.4.x"

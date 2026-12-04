@@ -36,6 +36,8 @@ breed 约 80KB，落在 Bootloader 区内；固件必须从 0x50000 写入。内
 
 **功能裁剪**：去掉 tcpdump、nano、xupnpd、ipset、napt66、EAP-PEAP，以及内核 USB / 媒体 / 视频 / 声音 / EXT4 / XFS / CIFS / NFS / UFSD；保留 IPv6、中文界面、OpenSSH+SFTP、curl、512K storage。
 
+**定时重启**（`patches/0001-timed-reboot.patch`）：系统管理 → 系统设置 新增「定时重启」区块，勾选启用并填每天的重启时间（HH:MM，24 小时制），保存即生效。实现方式与 hiboy 的 crontab 方案不同：由 `rc` 的 watchdog 每 10 秒检查一次 nvram（`reboot_en` / `reboot_time`），当天命中即调用 `/sbin/reboot` 走正常关机流程，因此不依赖 crond 是否开启，改时间也不需要重启服务。同一天只触发一次，断电重启后重新按当天时间判断。
+
 ## 构建
 
 推送 `main` 自动编译，或在 Actions 页面手动 `Run workflow`（可指定上游 ref）。编译末尾会校验 trx 不超过 `8MB - 0x50000 = 8,060,928` 字节，超限即失败。

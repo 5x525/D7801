@@ -105,6 +105,24 @@ jobs:
           echo "=== board files ==="
           ls -l "${BOARD}"
 
+      - name: Apply timed-reboot patch
+        run: |
+          set -euo pipefail
+          cd "${SOURCE_DIR}"
+          # 功能补丁：定时重启（watchdog 定时检查 + nvram 变量 + 系统管理页界面）
+          git apply -v --whitespace=nowarn "${GITHUB_WORKSPACE}"/patches/*.patch
+          # 词典条目：CN.dict 用中文，其余语言与 EN.footer 用英文
+          for f in trunk/user/www/dict/*.dict; do
+            if [ "$(basename "$f")" = "CN.dict" ]; then
+              cat "${GITHUB_WORKSPACE}"/patches/dict-cn.txt >> "$f"
+            else
+              cat "${GITHUB_WORKSPACE}"/patches/dict-en.txt >> "$f"
+            fi
+          done
+          cat "${GITHUB_WORKSPACE}"/patches/dict-en.txt >> trunk/user/www/dict/EN.footer
+          echo "=== patched files ==="
+          git diff --stat
+
       - name: Complete kernel configuration
         run: |
           set -euo pipefail

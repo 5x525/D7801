@@ -1,0 +1,5 @@
+Adm_System_reboot=Timed Reboot
+Adm_System_reboot_en=Enable Timed Reboot
+Adm_System_reboot_time=Reboot Time
+Adm_System_reboot_hint=(24-hour clock, HH:MM)
+Adm_System_reboot_invalid=Reboot time must be in HH:MM format

@@ -1,0 +1,125 @@
+diff --git a/trunk/user/httpd/variables.c b/trunk/user/httpd/variables.c
+index 8931411..cc8d790 100644
+--- a/trunk/user/httpd/variables.c
++++ b/trunk/user/httpd/variables.c
+@@ -123,6 +123,8 @@
+ 			{"nvram_manual", "", NULL, FALSE},
+ 			{"rstats_stored", "", NULL, FALSE},
+ 			{"stime_stored", "", NULL, FALSE},
++			{"reboot_en", "", NULL, FALSE},
++			{"reboot_time", "5", NULL, FALSE},
+ #if defined (USE_NAND_FLASH)
+ 			{"mtd_rwfs_mount", "", NULL, FALSE},
+ #endif
+diff --git a/trunk/user/rc/watchdog.c b/trunk/user/rc/watchdog.c
+index 45104e9..f7608a0 100644
+--- a/trunk/user/rc/watchdog.c
++++ b/trunk/user/rc/watchdog.c
+@@ -1037,6 +1037,45 @@ watchdog_on_sigusr2(void)
+ 		wd_alarmtimer(0, WD_URGENT_PERIOD);
+ }
+ 
++/*
++ * 定时重启：每天在 nvram reboot_time 指定的 HH:MM 重启一次。
++ * 由 watchdog 的 10 秒定时器驱动，不依赖 crond 是否启用。
++ */
++static void
++timed_reboot_check(void)
++{
++	static int last_day = -1;
++	time_t now;
++	struct tm lt;
++	char *sched;
++	int hh, mm;
++
++	if (!nvram_match("reboot_en", "1"))
++		return;
++
++	sched = nvram_safe_get("reboot_time");
++	if (strlen(sched) < 4)
++		return;
++	if (sscanf(sched, "%d:%d", &hh, &mm) != 2)
++		return;
++	if (hh < 0 || hh > 23 || mm < 0 || mm > 59)
++		return;
++
++	now = time(NULL);
++	localtime_r(&now, &lt);
++
++	if (lt.tm_yday == last_day)
++		return;
++	if (lt.tm_hour != hh || lt.tm_min != mm)
++		return;
++
++	last_day = lt.tm_yday;
++
++	logmessage("watchdog", "Timed reboot at %02d:%02d", hh, mm);
++	sync();
++	system("/sbin/reboot");
++}
++
+ static void
+ watchdog_on_timer(void)
+ {
+@@ -1074,6 +1113,9 @@ watchdog_on_timer(void)
+ 	/* check for time-dependent services */
+ 	svc_timecheck();
+ 
++	/* timed reboot */
++	timed_reboot_check();
++
+ 	/* http server check */
+ 	httpd_process_check();
+ 
+diff --git a/trunk/user/www/n56u_ribbon_fixed/Advanced_System_Content.asp b/trunk/user/www/n56u_ribbon_fixed/Advanced_System_Content.asp
+index ad0e951..ff90f9b 100644
+--- a/trunk/user/www/n56u_ribbon_fixed/Advanced_System_Content.asp
++++ b/trunk/user/www/n56u_ribbon_fixed/Advanced_System_Content.asp
+@@ -44,6 +44,9 @@ function initial(){
+ 
+ 	document.form.http_passwd2.value = "";
+ 
++	if(document.form.reboot_time.value == "")
++		document.form.reboot_time.value = "03:00";
++
+ 	if (login_safe()){
+ 		showhide_div('row_user', 1);
+ 		showhide_div('row_pass1', 1);
+@@ -106,6 +109,13 @@ function validForm(){
+ 	if(!validate_range(document.form.log_port, 1, 65535))
+ 		return false;
+ 
++	var reboot_re = new RegExp("^[0-2][0-9]:[0-5][0-9]$");
++	if(!reboot_re.test(document.form.reboot_time.value)){
++		alert("<#Adm_System_reboot_invalid#>");
++		document.form.reboot_time.focus();
++		return false;
++	}
++
+ 	if(document.form.http_passwd2.value.length > 0)
+ 		alert("<#File_Pop_content_alert_desc10#>");
+ 
+@@ -410,6 +420,23 @@ function openLink(s) {
+                                                 </div>
+                                             </td>
+                                         </tr>
++                                        <tr>
++                                            <th colspan="2" style="background-color: #E3E3E3;"><#Adm_System_reboot#></th>
++                                        </tr>
++                                        <tr>
++                                            <th><#Adm_System_reboot_en#></th>
++                                            <td>
++                                                <input type="radio" name="reboot_en" class="input" value="1" <% nvram_match_x("General", "reboot_en", "1", "checked"); %>/><#checkbox_Yes#>
++                                                <input type="radio" name="reboot_en" class="input" value="0" <% nvram_match_x("General", "reboot_en", "0", "checked"); %>/><#checkbox_No#>
++                                            </td>
++                                        </tr>
++                                        <tr>
++                                            <th><#Adm_System_reboot_time#></th>
++                                            <td>
++                                                <input type="text" maxlength="5" class="input" size="5" style="width: 60px" name="reboot_time" value="<% nvram_get_x("General", "reboot_time"); %>" />
++                                                &nbsp;<#Adm_System_reboot_hint#>
++                                            </td>
++                                        </tr>
+                                     </table>
+ 
+                                     <table class="table">

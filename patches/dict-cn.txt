@@ -1,0 +1,5 @@
+Adm_System_reboot=定时重启
+Adm_System_reboot_en=启用定时重启
+Adm_System_reboot_time=每天重启时间
+Adm_System_reboot_hint=（24 小时制，格式 HH:MM）
+Adm_System_reboot_invalid=重启时间格式应为 HH:MM
