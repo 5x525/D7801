@@ -130,6 +130,20 @@ jobs:
           trx=$(ls images/*.trx 2>/dev/null || true)
           test -n "${trx}" || { echo "ERROR: no .trx produced"; exit 1; }
 
+      - name: Check image against 8M flash budget
+        run: |
+          set -euo pipefail
+          # 0x00000-0x50000 为 Bootloader/Config/Factory，Firmware_Stub = 8M - 0x50000
+          BUDGET=$(( 8 * 1024 * 1024 - 0x50000 ))
+          for f in "${SOURCE_DIR}"/trunk/images/*.trx; do
+            SIZE=$(stat -c%s "$f")
+            echo "trx $(basename "$f"): size=${SIZE} budget=${BUDGET} slack=$((BUDGET-SIZE))"
+            if [ "${SIZE}" -gt "${BUDGET}" ]; then
+              echo "ERROR: firmware exceeds the 8M flash firmware region"
+              exit 1
+            fi
+          done
+
       - name: Collect artifacts
         if: success()
         run: |

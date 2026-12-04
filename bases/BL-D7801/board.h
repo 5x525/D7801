@@ -1,4 +1,13 @@
-/* B-LINK BL-D7801 (MT7620N, 64MB RAM, 8MB Flash, 2.4GHz 2T2R 300Mbps) */
+/* B-LINK BL-D7801 (MT7620N, 64MB RAM, 8MB SPI Flash, 2.4GHz 2T2R 300Mbps) */
+/*
+ * 闪存布局（Ralink/MTK 参考分区表 + Breed 引导）：
+ *   0x000000 - 0x030000  Bootloader (192K)  <- breed r899 约 80K，可放在此区间
+ *   0x030000 - 0x040000  Config     (64K)
+ *   0x040000 - 0x050000  Factory    (64K)   <- WiFi 校准/MAC，刷机时不要覆盖
+ *   0x050000 - end       Firmware   (breed 网页刷机固定写入 0x50000)
+ * 8M 芯片时 Firmware_Stub = 0x7B0000 (7.87MB)，本固件 trx 约 7.25MB。
+ * 内核用 CONFIG_RT2880_FLASH_AUTO 按实际芯片容量重算分区表。
+ */
 
 #define BOARD_PID		"BL-D7801"
 #define BOARD_NAME		"BL-D7801"
