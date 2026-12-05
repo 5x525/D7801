@@ -14,6 +14,9 @@ on:
       - '**.md'
       - 'docs/**'
 
+permissions:
+  contents: write
+
 concurrency:
   group: build-d7801-${{ github.ref }}
   cancel-in-progress: true
@@ -162,26 +165,40 @@ jobs:
             fi
           done
 
-      - name: Collect artifacts
+      - name: Collect firmware
         if: success()
         run: |
           set -euo pipefail
           mkdir -p out
           DATE=$(date -u +%Y%m%d)
-          SHA=${GITHUB_SHA::7}
           for f in "${SOURCE_DIR}"/trunk/images/*.trx; do
-            cp -f "${f}" "out/${DEVICE}-${DATE}-${SHA}-$(basename "${f}")"
+            cp -f "${f}" "out/${DEVICE}-${DATE}.trx"
           done
-          cp -f "${SOURCE_DIR}/trunk/build.log" out/ 2>/dev/null || true
-          (cd out && sha256sum *.trx > SHA256SUMS.txt)
           ls -lh out
 
       - name: Upload firmware
         uses: actions/upload-artifact@v4
         with:
-          name: D7801-Padavan-firmware
-          path: out/*
+          name: D7801-firmware
+          path: out/*.trx
           retention-days: 30
+
+      - name: Publish firmware
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          DATE=$(date -u +%Y%m%d)
+          TAG="${DEVICE}-${DATE}"
+          FILE=$(ls out/*.trx | head -1)
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${FILE}" --clobber
+          else
+            gh release create "${TAG}" "${FILE}" \
+              --title "D7801 ${DATE}" \
+              --notes "B-LINK D7801 (MT7620N, 64MB DDR, 8MB flash) Padavan firmware."
+          fi
 
       - name: Upload failure logs
         if: failure()
