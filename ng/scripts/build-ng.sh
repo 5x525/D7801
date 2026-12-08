@@ -3,7 +3,7 @@
 # 用法: PADAVAN_DIR=/path/to/padavan-ng bash ng/scripts/build-ng.sh
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BOARD_SRC="$REPO_ROOT/ng/bases/D7801"
 PADAVAN_DIR="${PADAVAN_DIR:-$REPO_ROOT/padavan-ng}"
 DEVICE="D7801"
