@@ -33,7 +33,9 @@ GCC="$PADAVAN_DIR/toolchain/out/bin/mipsel-linux-uclibc-gcc"
 if [ ! -x "$GCC" ]; then
     echo "== building toolchain (long) =="
     cd "$PADAVAN_DIR/toolchain"
-    export ROOTDIR="$PWD"
+    # 注意：build_toolchain.sh 会用 ROOTDIR 去 make trunk/libc，
+    # 所以 ROOTDIR 必须指向 trunk（脚本内的 CONFIG_TOOLCHAIN_DIR 由 .config 覆盖为 toolchain/out）
+    export ROOTDIR="$PADAVAN_DIR/trunk"
     chmod +x build_toolchain.sh
     ./build_toolchain.sh
 else
