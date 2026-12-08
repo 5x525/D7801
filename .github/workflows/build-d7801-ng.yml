@@ -1,0 +1,112 @@
+name: Build D7801 padavan-ng
+
+on:
+  workflow_dispatch:
+    inputs:
+      padavan_ref:
+        description: 'nilabsent/padavan-ng 分支或提交（默认 master）'
+        required: false
+        default: master
+        type: string
+  push:
+    branches: [padavan-ng]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-d7801-ng-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEVICE: D7801
+  NG_REPO: https://github.com/nilabsent/padavan-ng.git
+  PADAVAN_DIR: ${{ github.workspace }}/padavan-ng
+  FW_MAX: 7798784
+
+jobs:
+  build:
+    name: D7801 padavan-ng (MT7620N)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            autoconf automake autopoint cmake bison build-essential flex gawk \
+            gettext git gperf libtool libtool-bin pkg-config fakeroot kmod cpio \
+            texinfo help2man libncurses5-dev zlib1g-dev libsqlite3-dev gcc-multilib \
+            curl dos2unix unzip wget locales libltdl-dev liblzma-dev liblzo2-dev \
+            libgmp3-dev libmpfr-dev libarchive-tools libblkid-dev \
+            ca-certificates zstd python3
+          sudo apt-get install -y --no-install-recommends xxd || sudo apt-get install -y --no-install-recommends vim-common
+          sudo locale-gen --no-purge en_US.UTF-8
+          sudo apt-get clean
+
+      - name: Clone padavan-ng
+        run: |
+          set -euo pipefail
+          REF="${{ github.event.inputs.padavan_ref || 'master' }}"
+          git clone --depth=1 --branch "${REF}" "${NG_REPO}" "${PADAVAN_DIR}"
+          git -C "${PADAVAN_DIR}" log -1 --oneline
+
+      - name: Restore toolchain cache
+        id: tc-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.PADAVAN_DIR }}/toolchain/out
+          key: padavan-ng-toolchain-${{ runner.os }}-v1
+
+      - name: Build firmware
+        run: |
+          set -euo pipefail
+          chmod +x ng/scripts/build-ng.sh
+          bash ng/scripts/build-ng.sh 2>&1 | tee build-ng.log
+
+      - name: Check firmware size
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for f in padavan-ng/out/*.trx; do
+            size=$(stat -c%s "$f")
+            echo "$f = $size bytes (limit $FW_MAX)"
+            if [ "$size" -gt "$FW_MAX" ]; then
+              echo "::error::固件超出 8MB flash 可用区 0x50000-0x7C0000"
+              exit 1
+            fi
+          done
+
+      - name: Rename artifact
+        run: |
+          set -euo pipefail
+          date=$(date +%Y%m%d)
+          for f in padavan-ng/out/*.trx; do cp -f "$f" "D7801-ng-${date}.trx"; done
+          ls -l D7801-ng-*.trx
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: D7801-ng-${{ github.run_number }}
+          path: |
+            D7801-ng-*.trx
+            build-ng.log
+          if-no-files-found: error
+
+      - name: Publish release
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/padavan-ng'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="ng-$(date +%Y%m%d)-${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" D7801-ng-*.trx \
+            --title "D7801 padavan-ng $tag" \
+            --notes "padavan-ng (Linux 3.4.x) 构建：MT7620N 单频 2.4G，8MB flash，1WAN+4LAN。首次刷入建议先在 Breed 内备份 Factory(0x40000) 分区。"
