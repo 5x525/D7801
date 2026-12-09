@@ -76,7 +76,6 @@ jobs:
               for f in out/*.trx; do
                 echo "- 产物：\`$(basename "$f")\`，$(stat -c%s "$f") 字节，余量 $(( 7798784 - $(stat -c%s "$f") )) 字节"
               done
-              [ -f out/SHA256SUMS.txt ] && echo "- 校验：\`$(cat out/SHA256SUMS.txt)\`"
             else
               echo "- 本次未产出 trx，请看失败的构建日志 artifact"
             fi
@@ -87,9 +86,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: D7801-3.4-${{ github.run_number }}
-          path: |
-            out/*.trx
-            out/SHA256SUMS.txt
+          path: out/*.trx
           if-no-files-found: error
 
       - name: Upload logs on failure
@@ -110,6 +107,6 @@ jobs:
           set -euo pipefail
           DATE=$(date -u +%Y%m%d)
           TAG="v3.4-${DATE}-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" out/*.trx out/SHA256SUMS.txt \
+          gh release create "$TAG" out/*.trx \
             --title "D7801 padavan-3.4 $TAG" \
             --notes "B-LINK D7801（MT7620N / 64MB DDR / 8MB flash）Padavan 3.4.3.9；上游 hanwckf/rt-n56u 固定提交；产物为裸 trx，可直接在 Breed 中刷入，首次刷入建议先备份 Factory(0x40000) 分区。"

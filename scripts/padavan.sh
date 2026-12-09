@@ -161,6 +161,17 @@ for f in "${WORK_DIR}"/trunk/user/www/dict/*.dict; do
 done
 append_once "${WORK_DIR}/trunk/user/www/dict/EN.footer" "${ROOT_DIR}/patches/dict-en.txt"
 
+# ---------- 5.1 统一 LAN 段 ----------
+section "统一 LAN 段为 192.168.123.0/24"
+DEFAULTS_H="${WORK_DIR}/trunk/user/shared/defaults.h"
+[ -f "${DEFAULTS_H}" ] || die "找不到 ${DEFAULTS_H}"
+sed -i \
+    -e 's|^#define DEF_LAN_ADDR.*|#define DEF_LAN_ADDR\t\t"192.168.123.1"|' \
+    -e 's|^#define DEF_LAN_DHCP_BEG.*|#define DEF_LAN_DHCP_BEG\t"192.168.123.100"|' \
+    -e 's|^#define DEF_LAN_DHCP_END.*|#define DEF_LAN_DHCP_END\t"192.168.123.156"|' \
+    "${DEFAULTS_H}"
+grep -n 'DEF_LAN_ADDR\|DEF_LAN_DHCP' "${DEFAULTS_H}"
+
 # ---------- 6. 内核配置补全 ----------
 section "补全内核配置"
 cd "${WORK_DIR}/trunk/linux-3.4.x"
@@ -207,8 +218,6 @@ echo "trx: $(basename "${SRC_TRX}") size=${SIZE} budget=${FW_BUDGET} slack=${SLA
 [ "${SIZE}" -le "${FW_BUDGET}" ] || die "固件超出 8M flash 固件区（0x50000 起）"
 
 cp -f "${SRC_TRX}" "${OUT_DIR}/${TRX_NAME}"
-( cd "${OUT_DIR}" && sha256sum "${TRX_NAME}" > SHA256SUMS.txt )
-cat "${OUT_DIR}/SHA256SUMS.txt"
 
 section "构建完成"
 echo "source commit : ${SRC_COMMIT}"

@@ -15,7 +15,7 @@ bases/D7801/
 scripts/padavan.sh                  # 本地等价构建脚本
 ```
 
-DEVICE 名称为 `D7801`，源码产物为 `trunk/images/D7801_3.4.3.9-099.trx`，脚本会复制并重命名为 `out/D7801-3.4-<日期>.trx` 同时生成 `SHA256SUMS.txt`。
+DEVICE 名称为 `D7801`，源码产物为 `trunk/images/D7801_3.4.3.9-099.trx`，脚本会复制并重命名为 `out/D7801-3.4-<日期>.trx` 不再附带校验文件。
 
 ## 关键结论（来自实机与二进制分析）
 
@@ -33,6 +33,8 @@ breed 约 80KB，落在 Bootloader 区内；固件必须从 0x50000 写入。内
 **复位键 = GPIO 1**：本机 breed 二进制 0x1214 处的引脚常量为 `0x01`，与官方 `breed-mt7620-reset1` 同一编码位（reset1=0x01、reset2=0x02、reset11=0x0B、reset12=0x0C、reset13=0x0D）。因此固件 `BOARD_GPIO_BTN_RESET` 取 1，长按复位与 breed 完全一致。
 
 **WPS 已裁剪**：不定义 `BOARD_GPIO_BTN_WPS`，`watchdog.c` 中所有 WPS 分支由 `#if defined(...)` 保护，整段编译期消失，GPIO 2 不再被按键扫描占用。
+
+**默认地址**：构建时把上游 `defaults.h` 的 LAN 段改成 `192.168.123.1` / DHCP `123.100-123.156`，与 K2 一致（D7801-ng 分支现役固件仍是 123.2-244，重编才生效）。
 
 **功能裁剪**：去掉 tcpdump、nano、xupnpd、ipset、napt66、EAP-PEAP，以及内核 USB / 媒体 / 视频 / 声音 / EXT4 / XFS / CIFS / NFS / UFSD；保留 IPv6、中文界面、OpenSSH+SFTP、curl、512K storage。
 
@@ -52,7 +54,7 @@ breed 约 80KB，落在 Bootloader 区内；固件必须从 0x50000 写入。内
 - **内核配置补全**：Linux 3.4.x 没有 `olddefconfig`，改用 `yes '' | make ARCH=mips oldconfig` 提供无限默认答案，避免答案文件耗尽后 EOF 卡住；补全结果写回 `bases/D7801/kernel-3.4.x.config`。
 - **权限自适配**：`build_firmware_modify` 要求 EUID=0，脚本按 root → 免密 sudo → fakeroot 顺序自动选择，本地和 CI 同一套代码。
 - **尺寸把关**：trx 超过 `8MB - 0x50000 = 8,060,928` 字节直接失败，并把字节数、余量打到日志和 Job Summary。
-- **产物**：Release 里只有裸 trx 和 `SHA256SUMS.txt`（Actions 的 artifact 由 GitHub 强制打包成 zip，日常下载请走 Release）；构建失败时另传 `out/logs/` 便于排查。
+- **产物**：Release 里只有裸 trx（Actions 的 artifact 由 GitHub 强制打包成 zip，日常下载请走 Release）；构建失败时另传 `out/logs/` 便于排查。
 
 本地等价构建：
 
@@ -69,5 +71,5 @@ PADAVAN_REF=<sha> ./scripts/padavan.sh # 临时换上游提交
 
 1. 断电，按住复位键通电，进入 breed Web 控制台（默认 192.168.1.1）。
 2. 「固件更新」选择 trx，**不要**勾选“保留 Bootloader/EEPROM”以外的擦除项；Factory 区（WiFi 校准/MAC）不要覆盖。
-3. 写入后自动重启，首次启动约 20 秒，管理地址 192.168.123.1（Padavan 默认），账号/密码同为 `admin`。
+3. 写入后自动重启，首次启动约 20 秒，管理地址 192.168.123.1，DHCP 池 123.100-123.156，账号/密码同为 `admin`。
 4. 若刷砖，重复第 1 步进 breed 重刷即可。
