@@ -136,7 +136,9 @@ append_once() {
     local target="$1" src="$2" key
     [ -f "${src}" ] || return 0
     key="$(head -n 1 "${src}")"
-    grep -qxF "${key}" "${target}" 2>/dev/null && return 0
+    if grep -qxF "${key}" "${target}" 2>/dev/null; then
+        return 0
+    fi
     cat "${src}" >> "${target}"
 }
 for p in "${ROOT_DIR}"/patches/*.patch; do
@@ -179,6 +181,8 @@ echo "kernel symbols: $(grep -c '^CONFIG_' .config)"
 # ---------- 7. 编译 ----------
 section "编译固件"
 cd "${WORK_DIR}/trunk"
+# clear_tree 会读 trunk/.config 判断板型，先放一份模板进去（build_firmware_modify 之后还会再复制一次）
+cp -f "configs/templates/${DEVICE}.config" .config
 as_root ./clear_tree
 set +e
 as_root ./build_firmware_modify "${DEVICE}" 0 2>&1 | tee "${LOG_DIR}/build-firmware-${STAMP}.log"
