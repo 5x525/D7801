@@ -15,7 +15,7 @@ bases/D7801/
 scripts/padavan.sh                  # 本地等价构建脚本
 ```
 
-DEVICE 名称为 `D7801`，产物为 `images/D7801_3.4.3.9-099.trx`，artifact 内再带日期与 commit 前缀。
+DEVICE 名称为 `D7801`，源码产物为 `trunk/images/D7801_3.4.3.9-099.trx`，脚本会复制并重命名为 `out/D7801-3.4-<日期>.trx` 同时生成 `SHA256SUMS.txt`。
 
 ## 关键结论（来自实机与二进制分析）
 
@@ -42,13 +42,28 @@ breed 约 80KB，落在 Bootloader 区内；固件必须从 0x50000 写入。内
 
 ## 构建
 
-推送 `main` 自动编译，或在 Actions 页面手动 `Run workflow`（可指定上游 ref）。编译末尾会校验 trx 不超过 `8MB - 0x50000 = 8,060,928` 字节，超限即失败。
+推送 `main` 自动编译，或在 Actions 页面手动 `Run workflow`（`padavan_ref` 可覆盖上游提交）。
+
+编译逻辑只有一份：`scripts/padavan.sh`，本地与 Actions 完全共用，工作流本身只负责装依赖、缓存工具链、上传产物和发 Release。
+
+- **上游锁定**：默认使用 `hanwckf/rt-n56u` 的提交 `23387b27`（master，2021-06-14），不再跟随分支 HEAD；抓取失败会回退到 origin/master 并打警告，保证“昨天能编、今天能复现”。
+- **工具链缓存**：缓存 `toolchain-mipsel`（`hanwckf/padavan-toolchain` v1.1 预编译包），命中后不再下载；本地构建时已存在就跳过。下载失败自动重试 3 次。
+- **补丁幂等**：`patches/*.patch` 先用 `git apply --reverse --check` 判断是否已打，词典词条按首行做存在性判断，本地反复构建不会叠加多份。
+- **内核配置补全**：Linux 3.4.x 没有 `olddefconfig`，改用 `yes '' | make ARCH=mips oldconfig` 提供无限默认答案，避免答案文件耗尽后 EOF 卡住；补全结果写回 `bases/D7801/kernel-3.4.x.config`。
+- **权限自适配**：`build_firmware_modify` 要求 EUID=0，脚本按 root → 免密 sudo → fakeroot 顺序自动选择，本地和 CI 同一套代码。
+- **尺寸把关**：trx 超过 `8MB - 0x50000 = 8,060,928` 字节直接失败，并把字节数、余量打到日志和 Job Summary。
+- **产物**：Release 里只有裸 trx 和 `SHA256SUMS.txt`（Actions 的 artifact 由 GitHub 强制打包成 zip，日常下载请走 Release）；构建失败时另传 `out/logs/` 便于排查。
 
 本地等价构建：
 
 ```bash
-./scripts/padavan.sh
+./scripts/padavan.sh                  # 源码落在 .work/rt-n56u，产物落在 out/
+PADAVAN_REF=<sha> ./scripts/padavan.sh # 临时换上游提交
 ```
+
+## 另一个分支：padavan-ng
+
+`padavan-ng` 分支是同一块板子用 [`nilabsent/padavan-ng`](https://github.com/nilabsent/padavan-ng)（Linux 3.4.x，另一套用户态与 WebUI）的构建，板型在 `ng/bases/D7801/`，补丁在 `ng/patches/`，入口 `ng/scripts/build-ng.sh`，产物 `D7801-ng-<日期>.trx`，与 3.4 版并存、互不影响。
 
 ## 刷机
 
