@@ -5,6 +5,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BOARD_SRC="$REPO_ROOT/ng/bases/D7801"
+PATCH_DIR="$REPO_ROOT/ng/patches"
 PADAVAN_DIR="${PADAVAN_DIR:-$REPO_ROOT/padavan-ng}"
 DEVICE="D7801"
 VENDOR="BLINK"
@@ -26,15 +27,29 @@ mkdir -p "$TEMPLATE_DIR"
 sed 's/\r$//' "$BOARD_SRC/d7801.config" > "$TEMPLATE_DIR/d7801.config"
 cp -f "$TEMPLATE_DIR/d7801.config" "$PADAVAN_DIR/trunk/.config"
 echo "CONFIG_TOOLCHAIN_DIR=$PADAVAN_DIR/toolchain/out" >> "$PADAVAN_DIR/trunk/.config"
-ls -l "$BOARD_DIR" "$TEMPLATE_DIR"
 
-# 3) 工具链（有缓存就跳过）
+# 3) 打功能补丁：中文界面 / 默认参数 / 定时重启
+if [ -d "$PATCH_DIR" ]; then
+    for p in "$PATCH_DIR"/*.patch; do
+        [ -e "$p" ] || continue
+        echo "== patch $(basename "$p")"
+        if [ -d "$PADAVAN_DIR/.git" ] && git -C "$PADAVAN_DIR" apply --check "$p" 2>/dev/null; then
+            git -C "$PADAVAN_DIR" apply "$p"
+        else
+            patch -p1 -d "$PADAVAN_DIR" -N -l -F3 < "$p"
+        fi
+    done
+fi
+
+ls -l "$BOARD_DIR"
+
+# 4) 工具链（有缓存就跳过）
 GCC="$PADAVAN_DIR/toolchain/out/bin/mipsel-linux-uclibc-gcc"
 if [ ! -x "$GCC" ]; then
     echo "== building toolchain (long) =="
     cd "$PADAVAN_DIR/toolchain"
-    # 注意：build_toolchain.sh 会用 ROOTDIR 去 make trunk/libc，
-    # 所以 ROOTDIR 必须指向 trunk（脚本内的 CONFIG_TOOLCHAIN_DIR 由 .config 覆盖为 toolchain/out）
+    # build_toolchain.sh 会用 ROOTDIR 去 make trunk/libc，所以 ROOTDIR 指向 trunk；
+    # 工具链输出目录由 .config 里的 CONFIG_TOOLCHAIN_DIR 覆盖为 toolchain/out
     export ROOTDIR="$PADAVAN_DIR/trunk"
     chmod +x build_toolchain.sh
     ./build_toolchain.sh
@@ -43,7 +58,7 @@ else
 fi
 "$GCC" --version | head -1
 
-# 4) 编译固件（用 yes 兜住内核 oldconfig 的交互提问）
+# 5) 编译固件（yes 兜住内核 oldconfig 的交互提问）
 cd "$PADAVAN_DIR/trunk"
 chmod +x build_firmware.sh
 set +e
@@ -53,9 +68,9 @@ set -e
 tail -60 build.log
 [ "$rc" -eq 0 ] || { echo "ERROR: build_firmware.sh exit $rc"; exit "$rc"; }
 
-# 5) 收集产物
+# 6) 收集产物
 OUT="$PADAVAN_DIR/out"
-mkdir -p "$OUT"
+rm -rf "$OUT"; mkdir -p "$OUT"
 ls -l images/
 cp -f images/*.trx "$OUT/"
 echo "== built: $(ls -1 "$OUT"/*.trx)"

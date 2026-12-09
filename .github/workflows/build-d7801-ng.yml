@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       padavan_ref:
-        description: 'nilabsent/padavan-ng 分支或提交（默认 master）'
+        description: 'nilabsent/padavan-ng 分支或提交（补丁按 c29b12da 制作，改动上游后需同步补丁）'
         required: false
-        default: master
+        default: c29b12da69b1593a6e8cf65cd43767fc99bb6386
         type: string
   push:
     branches: [padavan-ng]
@@ -55,8 +55,13 @@ jobs:
       - name: Clone padavan-ng
         run: |
           set -euo pipefail
-          REF="${{ github.event.inputs.padavan_ref || 'master' }}"
-          git clone --depth=1 --branch "${REF}" "${NG_REPO}" "${PADAVAN_DIR}"
+          REF="${{ github.event.inputs.padavan_ref || 'c29b12da69b1593a6e8cf65cd43767fc99bb6386' }}"
+          git clone --depth=1 "${NG_REPO}" "${PADAVAN_DIR}"
+          if git -C "${PADAVAN_DIR}" fetch --depth=1 origin "${REF}" 2>/dev/null; then
+            git -C "${PADAVAN_DIR}" checkout -q FETCH_HEAD
+          else
+            echo "::warning::fetch ${REF} failed, staying on default branch HEAD"
+          fi
           git -C "${PADAVAN_DIR}" log -1 --oneline
 
       - name: Restore toolchain cache
@@ -95,9 +100,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: D7801-ng-${{ github.run_number }}
-          path: |
-            D7801-ng-*.trx
-            build-ng.log
+          path: D7801-ng-*.trx
           if-no-files-found: error
 
       - name: Publish release
