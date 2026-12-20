@@ -42,6 +42,11 @@ breed 约 80KB，落在 Bootloader 区内；固件必须从 0x50000 写入。内
 
 实现是标准计划任务，不走轮询：保存时这两个变量带 `EVM_RESTART_CROND` 标志，httpd 通知 rc 重启 crond，rc 先调用 `/sbin/timed_reboot.sh`——它删掉旧行、按配置在 `/etc/storage/cron/crontabs/admin` 里写入 `m h * * * /sbin/reboot #d7801_timed_reboot`，再重启 crond 重载；开机时 `init_crontab()` 也会同步一次。关掉开关会删除该行。crontab 需 crond 在跑，脚本仅在 `crond_enable` 从未配置时补成 1，不会覆盖用户已设的 0。
 
+## 硬件 NAT 与 zram
+
+- **硬件 NAT 默认关闭**（`patches/0002-hw-nat-off.patch`）：`defaults.c` 里 `hw_nat_mode` 从 `4`（Offload TCP/UDP for LAN/WLAN）改为 `2`（Disable），新刷或恢复出厂后就走 Linux 软件 NAT，理由是 MT7620 硬 NAT 长时间大流量会死锁。已经刷好的机器需要 `nvram set hw_nat_mode=2 && nvram commit && reboot` 或 WebUI 里改一次才生效。
+- **zram 当前不支持**：`hanwckf/rt-n56u` 基线没有内核 zram（`drivers/block/zram`、`mm/zsmalloc` 都不在树里），`rc/services.c` 也没有 `SUPPORT_ZRAM` 那段，改配置无法启用，需要移植内核驱动 + rc 代码，暂不做。
+
 ## 构建
 
 推送 `main` 自动编译，或在 Actions 页面手动 `Run workflow`（`padavan_ref` 可覆盖上游提交）。
