@@ -1,0 +1,12 @@
+diff --git a/trunk/user/shared/defaults.c b/trunk/user/shared/defaults.c
+--- a/trunk/user/shared/defaults.c
++++ b/trunk/user/shared/defaults.c
+@@ -776,7 +776,7 @@
+ #if defined(USE_MT7615_AP) || (USE_MT7915_AP) // hwnat is disabled by default
+ 	{ "hw_nat_mode", "2" },
+ #else
+-	{ "hw_nat_mode", "4" },
++	{ "hw_nat_mode", "2" },
+ #endif
+ #else
+ 	{ "hw_nat_mode", "1" },
