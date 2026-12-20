@@ -40,6 +40,12 @@ breed 约 80KB，落在 Bootloader 区内；固件必须从 0x50000 写入。内
 
 实现是标准计划任务，不走轮询：保存时这两个变量带 `EVM_RESTART_CROND` 标志，httpd 通知 rc 重启 crond，rc 先调用 `/sbin/timed_reboot.sh`——它删掉旧行、按配置在 `/etc/storage/cron/crontabs/admin` 里写入 `m h * * * /sbin/reboot #d7801_timed_reboot`，再重启 crond 重载；开机时 `init_crontab()` 也会同步一次。关掉开关会删除该行。crontab 需 crond 在跑，脚本仅在 `crond_enable` 从未配置时补成 1，不会覆盖用户已设的 0。
 
+## 硬件 NAT 与 zram（padavan-ng 分支）
+
+- **硬件 NAT 默认关闭**（`ng/patches/0004-hw-nat-off-zram-on.patch`）：`defaults.c` 里 `hw_nat_mode` 从 `4` 改为 `2`（Disable），新刷或恢复出厂后走 Linux 软件 NAT。理由：MT7620 硬 NAT 长时间大流量有死锁案例（LAN 全断、DHCP 与 WebUI 同时失联）。
+- **zram 默认启用 25% RAM**：`ng/bases/D7801/d7801.config` 打开 `CONFIG_FIRMWARE_INCLUDE_ZRAM=y`（`cflags.mk` 注入 `-DSUPPORT_ZRAM`，`start_services_once()` 调 `start_zram()`），`ng/bases/D7801/kernel-3.4.x.config` 补 `CONFIG_ZSMALLOC=y` + `CONFIG_ZRAM=m`（上游 D7801 内核配置原本没有）。64MB 内存可多出约 16MB 压缩交换。
+- 恢复默认：`nvram set hw_nat_mode=4 && nvram set zram_enable=0 && nvram commit && reboot`。
+
 ## 构建
 
 推送 `main` 自动编译，或在 Actions 页面手动 `Run workflow`（可指定上游 ref）。编译末尾会校验 trx 不超过 `8MB - 0x50000 = 8,060,928` 字节，超限即失败。
